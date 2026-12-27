@@ -1,0 +1,40 @@
+workflows:
+  simulator:
+    name: Check iPhone build without signing
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Generate and compile
+        script: |
+          set -e
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -project SunsetRush.xcodeproj -scheme SunsetRush -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test -f build/Build/Products/Debug-iphonesimulator/SunsetRush.app/index.html
+  release:
+    name: Signed build and App Store Connect upload
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: SunsetRushKey
+    environment:
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.daguilar.sunsetrush82
+    scripts:
+      - name: Generate project and sign
+        script: |
+          set -e
+          which xcodegen || brew install xcodegen
+          sed -i '' "s/CURRENT_PROJECT_VERSION: 1/CURRENT_PROJECT_VERSION: ${PROJECT_BUILD_NUMBER}/" project.yml
+          xcodegen generate
+          xcode-project use-profiles
+          xcode-project build-ipa --project SunsetRush.xcodeproj --scheme SunsetRush
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false
+        submit_to_app_store: false
